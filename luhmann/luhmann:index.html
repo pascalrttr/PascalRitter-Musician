@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luhmann-Skilltree</title>
+<meta name="claude:search" content="Ein interaktiver Skill-Tree im Rollenspiel-Stil für Niklas Luhmanns Buch „Funktionen und Folgen formaler Organisation“. Jedes Kapitel ist ein Karteikarten-Knoten mit Seiten, Kernidee, Prüffragen und einer Anwendungs-Quest; man schaltet Knoten frei, sammelt Erfahrungspunkte und schreibt eigene Notizen. Aussehen eines Zettelkastens aus Holz mit weißen Karteikarten.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--wood:light-dark(#3b2719,#1f150d);--wood2:light-dark(#4a3322,#2b1d12);--on:light-dark(#f4ead9,#eadfcc);--mute:light-dark(#c9b79f,#a8977f);--card:light-dark(#ffffff,#ece8df);--ink:#1d1a17;--red:#d0342c;--blue:#2d5bd1;--line:#c9d6f2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--wood);color:var(--on);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.05;margin:0}
+button,input,textarea{font:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:24px max(4vw,16px) 18px;display:flex;flex-wrap:wrap;gap:18px 32px;align-items:end;justify-content:space-between;border-bottom:1px solid var(--wood2)}
+header h1{font-size:clamp(30px,4.4vw,46px);font-weight:800}
+header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
+.stat{display:flex;gap:22px;flex-wrap:wrap;align-items:end}
+.stat b{display:block;font-size:30px;line-height:1;font-weight:800}
+.stat span{font-size:13px;color:var(--mute)}
+.xpbar{width:min(260px,70vw);height:10px;background:var(--wood2);border-radius:6px;overflow:hidden;margin-top:6px}
+.xpbar i{display:block;height:100%;background:var(--red);width:0}
+.here{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.here input{width:84px;height:44px;border-radius:8px;border:1px solid var(--mute);background:var(--wood2);color:var(--on);padding:0 10px;font-size:16px}
+</style>
+<header>
+  <div>
+    <h1>Luhmann-Skilltree</h1>
+    <p>Funktionen und Folgen formaler Organisation (1964). Jede Karte ist ein Skill: lesen, erklären können, anwenden. Karten schalten sich frei, wenn ihre Voraussetzungen mindestens „erklärt“ sind.</p>
+  </div>
+  <div class="stat">
+    <div><b id="lvl">1</b><span id="rank">Erstsemester</span><div class="xpbar"><i id="xpfill"></i></div><span id="xptxt">0 XP</span></div>
+    <div><b id="done">0/33</b><span>Karten gemeistert</span></div>
+    <label class="here" for="page">Ich bin auf Seite <input id="page" type="number" min="1" max="400" inputmode="numeric"></label>
+  </div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:0;align-items:start}
+#tree{position:relative;padding:8px max(3vw,16px) 40px}
+#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tier{position:relative;margin-top:26px}
+.tier h2{font-size:15px;font-weight:600;color:var(--mute);margin:0 0 10px}
+.tier h2 b{color:var(--on);font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:14px}
+.card{position:relative;width:176px;min-height:108px;background:var(--card);color:var(--ink);border:0;border-radius:4px;padding:22px 12px 12px;text-align:left;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.35),0 8px 18px rgba(0,0,0,.25);background-image:linear-gradient(var(--red),var(--red)),repeating-linear-gradient(transparent 0 21px,var(--line) 21px 22px);background-size:100% 2px,100% 100%;background-position:0 15px,0 18px;background-repeat:no-repeat,no-repeat;transition:transform .15s}
+.card:hover{transform:translateY(-2px)}
+.card .no{position:absolute;top:2px;left:10px;font-size:12px;font-weight:800;color:var(--red)}
+.card .pg{position:absolute;top:2px;right:10px;font-size:12px;color:#6b645b}
+.card .t{display:block;font-weight:800;font-size:15px;line-height:1.2}
+.pips{display:flex;gap:4px;margin-top:8px}
+.pips i{width:22px;height:6px;border-radius:3px;background:#ddd6cb}
+.pips i.on{background:var(--red)}
+.card.m .pips i.on{background:var(--blue)}
+.card.lock{opacity:.45;cursor:pointer;filter:grayscale(.6)}
+.card.lock .t::after{content:" · gesperrt";font-weight:400;font-size:12px;color:#6b645b}
+.card.sel{outline:3px solid var(--blue);outline-offset:3px}
+.card.cur::before{content:"Du bist hier";position:absolute;bottom:-11px;right:8px;background:var(--red);color:#fff;font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px}
+.card.m::after{content:"gemeistert";position:absolute;right:8px;bottom:10px;font-size:11px;font-weight:800;color:var(--blue);border:2px solid var(--blue);padding:0 5px;border-radius:3px;transform:rotate(-6deg)}
+.note{font-size:13px;color:var(--mute);margin-top:26px;max-width:70ch}
+</style>
+<main>
+<section id="tree" aria-label="Skill-Tree">
+  <svg id="wires" aria-hidden="true"></svg>
+  <div id="tiers"></div>
+  <p class="note">Kernideen bis Kapitel 3 sind am Text belegt. Ab Kapitel 4 sind sie aus Inhaltsverzeichnis, Einleitung und einzelnen Stellen erschlossen und als Leitfragen gedacht: beim Lesen selbst prüfen und in „Mein Zettel“ korrigieren.</p>
+</section>
+
+<style>
+aside{position:sticky;top:0;max-height:100vh;overflow:auto;background:var(--card);color:var(--ink);padding:22px 20px 28px;border-left:6px solid var(--red)}
+aside .no{color:var(--red);font-weight:800;font-size:14px}
+aside h3{font-size:clamp(24px,3vw,30px);font-weight:800;margin:4px 0 2px}
+aside .pg{font-size:14px;color:#6b645b}
+aside h4{margin:18px 0 6px;font-size:14px;font-weight:800;color:var(--red)}
+aside p,aside li{font-size:15.5px}
+aside ul{margin:0;padding-left:20px}
+aside li{margin:4px 0}
+.req{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.req button{border:1px solid #b9b1a5;background:#fff;color:var(--ink);border-radius:14px;padding:2px 10px;font-size:13px;cursor:pointer;min-height:30px}
+.req button.ok{border-color:var(--blue);color:var(--blue)}
+.lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.lv button{min-height:48px;border-radius:6px;border:2px solid #cfc7bb;background:#fff;color:var(--ink);font-weight:600;font-size:14px;cursor:pointer;padding:4px}
+.lv button.on{background:var(--red);border-color:var(--red);color:#fff}
+.lv button:disabled{opacity:.4;cursor:not-allowed}
+.lockmsg{font-size:14px;color:var(--red);margin-top:8px}
+textarea{width:100%;min-height:120px;border:1px solid #cfc7bb;border-radius:6px;padding:10px;font-size:16px;background:#fff;color:var(--ink);background-image:repeating-linear-gradient(transparent 0 23px,var(--line) 23px 24px);line-height:24px}
+.close{display:none}
+@media(max-width:900px){
+ main{grid-template-columns:minmax(0,1fr)}
+ aside{position:fixed;left:0;right:0;bottom:0;top:auto;max-height:78vh;border-left:0;border-top:6px solid var(--red);box-shadow:0 -10px 30px rgba(0,0,0,.4);transform:translateY(105%);transition:transform .2s;z-index:5}
+ aside.open{transform:none}
+ .close{display:block;position:absolute;top:10px;right:12px;min-width:44px;min-height:44px;border:0;background:none;font-size:26px;color:var(--ink);cursor:pointer}
+}
+</style>
+<aside id="panel" aria-live="polite">
+  <button class="close" id="close" aria-label="Schließen">×</button>
+  <div id="detail"></div>
+  <h4>Mein Zettel</h4>
+  <textarea id="notes" placeholder="Eigene Formulierung, Fragen, Querverweise auf andere Karten …"></textarea>
+</aside>
+</main>
+
+<script>
+{
+const N=[
+// Einleitung
+{id:"1",t:"Fremdperspektive",tier:0,p:"S. 17–19",req:[],
+ idea:"Die klassischen Organisationswissenschaften übernehmen die Sicht des Praktikers: Was ist richtig, rational, rechtlich gültig? Das ist eine Perspektive der Handlungsrechtfertigung, aus der für das faktische Verhalten wenig folgt. Soziologie erläutert Alltagserleben dagegen durch eine ihm fremde Perspektive („perspective by incongruity“, Burke).",
+ chk:["Warum folgt aus den Prinzipien richtiger Organisation „wenig“ über das tatsächliche Verhalten?","Nenne zwei Beispiele aus Luhmanns Reihe (Marx, Nietzsche, Freud, Husserl …) und was daran „fremd“ ist."],
+ q:"Beschreibe eine Regel deiner Hochschule zweimal: einmal so, wie die Prüfungsordnung sie begründet, einmal von außen. Was sieht man nur im zweiten Fall?"},
+{id:"1a",t:"Funktion & Äquivalenz",tier:0,p:"S. 19–20",req:["1"],
+ idea:"Funktion heißt: Beitrag zur Lösung eines Bezugsproblems. Die funktionale Analyse vergleicht eine Leistung mit funktional äquivalenten Möglichkeiten, an die der Handelnde selbst nicht denkt. Dadurch erscheint seine Handlung als ersetzbar und austauschbar. Der Geltungsanspruch einer Norm wird eingeklammert, nicht bestritten.",
+ chk:["Was ist ein Bezugsproblem, und warum braucht jede Funktionsaussage eins?","Was heißt „eingeklammert“ im Unterschied zu „kritisiert“?","Warum reichen oberflächliche Analogien (Chefzimmer = heiliger Ort) nicht?"],
+ q:"Nimm eine feste Regel deiner Band und finde zwei funktionale Äquivalente, die dasselbe Problem anders lösen würden."},
+{id:"1b",t:"Latente Funktionen",tier:0,p:"S. 19",req:["1"],
+ idea:"Soziologie deckt Funktionen auf, die die Beteiligten nicht meinen und nicht kennen. Sie ist darin dieselbe Erkenntnistechnik wie die Fremdperspektive.",
+ chk:["Warum funktionieren manche Leistungen gerade deshalb, weil sie unbemerkt bleiben?","Woran erkennt man, dass eine Funktion latent ist?"],
+ q:"Finde ein Ritual in einem deiner Projekte (Theater, Band, Unterricht) und benenne zwei latente Funktionen."},
+{id:"1c",t:"Normen als Struktur",tier:0,p:"S. 19",req:["1a"],
+ idea:"Normen zeichnen nicht nur richtiges Handeln vor, sie bilden zugleich die Struktur eines Systems faktischen Verhaltens. Sie lösen Probleme der Stabilisierung von Verhaltenserwartungen. Wer nach dieser Funktion fragt, verlässt die Auslegungs- und Gehorsamsperspektive.",
+ chk:["Was ist der Unterschied zwischen „Vorzeichnung richtigen Handelns“ und „Struktur faktischen Verhaltens“?","Was heißt „kritisch“ bei Luhmann?"],
+ q:"Analysiere eine Absage- oder Anwesenheitsregel: Welche Erwartungen stabilisiert sie, und welche Alternativen täten dasselbe?"},
+// Teil I
+{id:"2",t:"System & Umwelt",tier:1,p:"Kap. 1, S. 23–24",req:["1a"],
+ idea:"Der ontologische Systembegriff (Ganzes, Teil, Beziehung) isoliert das System auf interne Beziehungen und vernachlässigt die Umwelt. Luhmann definiert System durch relative Invarianz seiner Grenzen gegenüber einer Umwelt. Erst weil der Bestand in einer veränderlichen Umwelt problematisch ist, braucht das System eine innere Ordnung, die nicht beliebig sein kann.",
+ chk:["Welchen Mangel hat der ontologische Begriff, und warum fehlt ihm ein Bezugsproblem?","Was bedeutet „relative Invarianz der Grenzen“?","Warum kann man im ontologischen Modell Teile nicht austauschen, ohne ein anderes Ganzes zu haben?"],
+ q:"Ziehe die Grenze von EAUPHIL: Was ist innen, was Umwelt? Was hält die Grenze, wenn ein Musiker wechselt?"},
+{id:"2a",t:"Handlungen statt Personen",tier:1,p:"Kap. 1, S. 24–26",req:["2"],
+ idea:"Ein Handlungssystem ist ein abgrenzbarer Sinnzusammenhang von Handlungen. Sozialsysteme bestehen nicht aus Personen, sondern aus Handlungen. Personen, auch die Mitglieder, sind für das System Umwelt. Soziale und persönliche Integration fallen auseinander.",
+ chk:["Warum sind die eigenen Mitglieder Umwelt der Organisation?","Was folgt daraus für die Frage nach dem „Menschlich-Richtigen“ (S. 26)?"],
+ q:"Liste fünf deiner Handlungen in einer Woche und ordne sie Systemen zu (Hochschule, Band, Musikschule …). Welche gehören zu keinem?"},
+{id:"2b",t:"Erwartungen",tier:1,p:"Kap. 1, S. 26–27",req:["2"],
+ idea:"Verhaltenserwartungen sind das ordnende Element jedes Handlungssystems. Innere Verbundenheit und äußere Bestandsfähigkeit hängen davon ab, wie sie definiert und aufeinander bezogen sind. Alle Systemprobleme lassen sich auf Probleme der Erwartungsstabilisierung zurückführen.",
+ chk:["Warum ist der Sinn einer Handlung immer schon Erwartung?","Was heißt „Erwartungsstabilisierung“ an einem Beispiel?"],
+ q:"Was passiert in einer Probe, wenn eine zentrale Erwartung enttäuscht wird (jemand kann das Stück nicht)? Was stellt die Erwartung wieder her?"},
+{id:"3",t:"Formalisierung",tier:1,p:"Kap. 2, S. 29–39",req:["2b"],
+ idea:"Eine Erwartung ist formalisiert, wenn ihre Anerkennung Bedingung der Mitgliedschaft ist. Zweck und Herrschaft, die alten Definitionsmerkmale, sind nur Vorzugsthemen der Formalisierung. Wer zentrale formale Erwartungen offen ablehnt, wird unberechenbar und muss Ansicht oder Mitgliedschaft aufgeben.",
+ chk:["Warum sind Zweck und Herrschaft keine Definition formaler Organisation mehr?","Warum ist der Abweichler „als Gegner nicht so gefährlich wie als Mitglied“ (S. 38)?"],
+ q:"Welche Erwartungen in deiner Band wären formal, wenn man sie als Mitgliedschaftsbedingung behandeln würde, und welche müssen informell bleiben?"},
+{id:"3a",t:"Mitgliedsrolle",tier:1,p:"Kap. 3, S. 39–53",req:["3","2a"],
+ idea:"Die Formalisierung bildet eine besondere Mitgliedsrolle: einen Komplex von Rechten und Pflichten, der an die Mitgliedschaft gebunden ist. Leitfragen: Wie funktionieren Eintritt und Austritt? Wie kombiniert die Mitgliedsrolle konstante und variable Bestandteile (S. 47)? Was sind „konstituierende Erlebnisleistungen“?",
+ chk:["Was ist an der Mitgliedsrolle konstant, was variabel (S. 47)?","Warum ist der Austritt so wichtig für die Formalisierung?"],
+ q:"Beschreibe deine Mitgliedsrolle an der HMTMH: Was gilt für alle Studierenden gleich, wo beginnt deine Sonderrolle?"},
+{id:"3b",t:"Formal ≠ faktisch",tier:1,p:"S. 21, 27–28",req:["3"],
+ idea:"Kein System ist vollständig formalisiert, und ein voll formalisiertes wäre gar nicht lebensfähig. Die Mitgliedsrolle erfasst nicht alle Erwartungen, die faktisch erlebt werden und funktional sinnvoll sind. Aus dieser Diskrepanz zweigen alle Folgeprobleme formaler Organisation ab.",
+ chk:["Warum wäre ein voll formalisiertes System nicht lebensfähig?","Warum nennt Luhmann diese Diskrepanz die Quelle aller Folgeprobleme?"],
+ q:"Finde in einer Theaterproduktion drei Erwartungen, die nirgends stehen, ohne die aber nichts liefe."},
+// Teil II
+{id:"4",t:"Generalisierung",tier:2,p:"Kap. 4, S. 54–58",req:["2b"],
+ idea:"Die Analyse faktischen Handelns verwandelt alte Konstanten in Variablen: eindeutige Zeitgeltung, Widerspruchsfreiheit, Konsens. Erwartungen werden in drei Dimensionen generalisiert: zeitlich, sachlich, sozial. Leitfrage: Zu welchen Grundproblemen eines Systems steht Formalisierung in funktionaler Beziehung?",
+ chk:["Was heißt zeitliche, sachliche, soziale Generalisierung?","Welche „alten Konstanten“ werden zu Variablen?"],
+ q:"Wähle eine Erwartung (z. B. „Wir proben dienstags“) und prüfe sie in allen drei Dimensionen."},
+{id:"4a",t:"Grenzdefinition",tier:2,p:"Kap. 5, S. 59–73",req:["4","3"],
+ idea:"Formalisierung definiert die Systemgrenzen zeitlich (Normen), sachlich (Rollen) und sozial (Institutionen) und begründet Systemvertrauen. Formale Geltung wird allein durch Entscheidung verliehen und entzogen. Das Entscheidungserfordernis wirkt wie ein Flaschenhals: Die formale Organisation kennt nur entscheidbare Zweifel (S. 62).",
+ chk:["Was meint das Bild vom Flaschenhals?","Warum ist Systemvertrauen Vorbedingung für neue Formen rationalen Verhaltens (S. 71)?"],
+ q:"Wie ändert sich eine Regel in der Musikschule im Vergleich zu einer Gewohnheit in der Band? Wer entscheidet, und was bleibt irrelevant?"},
+{id:"4b",t:"Systemdifferenzierung",tier:2,p:"Kap. 6, S. 73–88",req:["4a"],
+ idea:"Leitfragen: Welche Funktion hat die Differenzierung eines Systems in Teilsysteme? Wie wirken formale Erwartungen als integrierende Struktur? Nach welchen Gesichtspunkten wird differenziert?",
+ chk:["Was integriert ein differenziertes System?","Welche Differenzierungsgesichtspunkte nennt Luhmann?"],
+ q:"Skizziere die Teilsysteme deiner Hochschule. Was hält sie zusammen?"},
+{id:"5",t:"Motivation der Mitglieder",tier:2,p:"Kap. 7, S. 89–107",req:["3a","4a"],
+ idea:"Leitfragen: Warum trennt Organisation Motive von Zwecken? Was heißt generalisierte Autoritätsunterwerfung, und was leisten „Indifferenzzonen“, die künstlich abgestimmt und ausgeweitet werden (S. 96)? Wie unterscheiden sich Teilnahme- und Leistungsmotivation?",
+ chk:["Warum muss ein Mitglied den Zweck nicht teilen, um mitzumachen?","Was ist der Vorteil „bezahlter Indifferenz“ für den Vorgesetzten?"],
+ q:"Bei einem bezahlten Theater-Gig: Was motiviert dich zur Teilnahme, was zur Leistung, und wo bist du indifferent?"},
+{id:"5a",t:"Darstellung nach außen",tier:2,p:"Kap. 8, S. 108–122",req:["4a"],
+ idea:"Leitfrage: Wie stellt sich ein System gegenüber Nichtmitgliedern dar, und welche Funktion hat diese Darstellung für den Bestand?",
+ chk:["Warum braucht ein System eine Außendarstellung, die von seinem Innenleben abweicht?"],
+ q:"Vergleiche die Website deiner Band mit dem, was in Proben wirklich passiert. Was leistet die Differenz?"},
+{id:"5b",t:"Einfluss: Macht, Autorität, Führung",tier:2,p:"Kap. 9, S. 123–136",req:["5","5a"],
+ idea:"Formalisierung von Einfluss in drei Dimensionen: zeitlich (Macht), sachlich (Autorität), sozial (Führung). Leitfrage: Wie verbindet die Einflusstheorie die Beziehungen zu Mitgliedern und zu Nichtmitgliedern?",
+ chk:["Ordne Macht, Autorität und Führung den drei Dimensionen zu und begründe.","Wodurch unterscheidet sich Führung von Autorität?"],
+ q:"Wer hat in deiner Band Macht, wer Autorität, wer führt? Sind das dieselben Personen?"},
+{id:"5c",t:"Elastizität",tier:2,p:"Kap. 10, S. 137–155",req:["4a","3b"],
+ idea:"Leitfrage: Unter welchen Bedingungen kann eine formale Erwartungsstruktur sich anpassen und ändern, ohne ihre Stabilisierungsleistung zu verlieren?",
+ chk:["Wie verträgt sich Änderbarkeit (durch Entscheidung) mit Stabilität?"],
+ q:"Eine Regel in einem deiner Projekte hat sich geändert: Was blieb dabei stabil?"},
+// Teil III
+{id:"6",t:"Rangfragen",tier:3,p:"Kap. 11, S. 156–171",req:["5b"],idea:"Leitfrage: Welche Probleme löst eine formale Rangordnung, und welche Folgeprobleme erzeugt sie?",chk:["Welche Funktion hat Rang jenseits von Befehlsgewalt?"],q:"Wo gibt es in einem Orchester oder Ensemble Rang, und was regelt er außer Weisungen?"},
+{id:"6a",t:"Verantwortung",tier:3,p:"Kap. 12, S. 172–189",req:["4b"],idea:"Leitfrage: Was unterscheidet Verantwortung von Verantwortlichkeit, und wie verteilt Organisation das Risiko von Entscheidungen?",chk:["Erkläre den Unterschied zwischen Verantwortung und Verantwortlichkeit."],q:"Wer ist bei einer verpatzten Aufführung verantwortlich, und wer trägt die Verantwortung?"},
+{id:"6b",t:"Kommunikationsnetz",tier:3,p:"Kap. 13, S. 190–205",req:["4b"],idea:"Leitfrage: Was leistet die Formalisierung von Kommunikationswegen (Dienstweg), und was geht dabei verloren?",chk:["Welche Probleme löst ein vorgeschriebener Kommunikationsweg?"],q:"Zeichne, wie Infos in deiner Musikschule offiziell und tatsächlich fließen."},
+{id:"6c",t:"Führer & Vorgesetzte",tier:3,p:"Kap. 14, S. 206–219",req:["5b"],idea:"Leitfrage: Warum fallen formale Vorgesetztenrolle und faktische Führung auseinander, und was folgt daraus?",chk:["Warum ist ein Vorgesetzter nicht automatisch Führer?"],q:"Beschreibe eine Situation, in der jemand ohne formale Position die Gruppe geführt hat."},
+{id:"6d",t:"Grenzstellen",tier:3,p:"Kap. 15, S. 220–238",req:["5a"],idea:"Leitfrage: Welche besonderen Probleme haben Stellen, die Kontakt zur Umwelt halten, und wie geht das System mit ihnen um?",chk:["Warum geraten Grenzstellen zwischen zwei Erwartungswelten?"],q:"Wer in deiner Band verhandelt mit Veranstaltern? Was muss diese Person aushalten?"},
+{id:"6e",t:"Konflikte",tier:3,p:"Kap. 16, S. 239–250",req:["4a"],idea:"Leitfrage: Wie kann ein System Konflikte formalisieren, statt sie nur zu vermeiden, und was gewinnt es dadurch?",chk:["Welche Funktion hat ein formal geregelter Konflikt?"],q:"Wie werden Streitigkeiten in einer Produktion offiziell ausgetragen, und wie tatsächlich?"},
+{id:"6f",t:"Enttäuschungen & Sanktionen",tier:3,p:"Kap. 17, S. 251–267",req:["1c","6e"],idea:"Leitfrage: Keine Sozialordnung kann volle Sicherheit garantieren. Wie geht ein formales System mit Fehlern und enttäuschten Erwartungen um?",chk:["Warum sind Sanktionen nicht die einzige Antwort auf Enttäuschung?"],q:"Wie reagierst du als Lehrer auf nicht geübte Hausaufgaben, und welche Erwartung hält deine Reaktion stabil?"},
+// Teil IV
+{id:"7",t:"Formalität & faktisches Verhalten",tier:4,p:"Kap. 18, S. 268–271",req:["3b"],idea:"Leitfrage: Wie verhält sich die formale Struktur zum alltäglichen Zusammenarbeiten, das sie nie ganz erfasst?",chk:["Was meint Luhmann mit faktischen Erwartungen neben den formalen?"],q:"Notiere eine Woche lang, wo du in einem Projekt etwas tust, das nirgends vorgesehen ist."},
+{id:"7a",t:"Erwartungs- & Kontaktstruktur",tier:4,p:"Kap. 19, S. 272–282",req:["7","6b"],idea:"Leitfragen zu den Abschnitten: Verbalisierung und Verteidigung der Kontakte, organisatorische Fiktionen, Kommunikationsschranken, elastische Programmierung.",chk:["Was ist eine organisatorische Fiktion, und wozu dient sie?"],q:"Finde eine Fiktion, an die in deiner Hochschule alle offiziell glauben."},
+{id:"7b",t:"Formale & informale Rollen",tier:4,p:"Kap. 20, S. 283–294",req:["7","3a"],idea:"Leitfrage: Warum hält Organisation formale und informale Rollen getrennt, und wie schaltet man zwischen ihnen um?",chk:["Was gewinnt das System durch die Trennung?"],q:"Wie unterscheidet sich deine Rolle im Proberaum von der beim Bier danach?"},
+{id:"7c",t:"Eigenrecht der Situation",tier:4,p:"Kap. 21, S. 295–303",req:["7b"],idea:"Leitfrage: Welche Ordnung bringt eine konkrete Situation selbst hervor, unabhängig von den formalen Regeln?",chk:["Was heißt, eine Situation habe ein „Eigenrecht“?"],q:"Beschreibe einen Bühnenmoment, in dem die Situation entschieden hat, nicht der Plan."},
+{id:"7d",t:"Brauchbare Illegalität",tier:4,p:"Kap. 22, S. 304–313",req:["7c","1b"],idea:"Illegal heißt hier: ein Verhalten, das formale Erwartungen verletzt. Es kann gleichwohl brauchbar sein. Leitfrage: Welche Funktionen erfüllt geduldete Regelverletzung für das System?",chk:["Warum kann eine Organisation brauchbare Illegalität weder erlauben noch ganz verbieten?"],q:"Finde eine geduldete Regelverletzung in einem deiner Projekte. Was würde ohne sie nicht funktionieren?"},
+{id:"7e",t:"Kollegialität",tier:4,p:"Kap. 23, S. 314–330",req:["7b"],idea:"Kollegialität ist ein soziales Verhältnis, das sich von gefühlsstarker Verbundenheit durch seine Einordnung in eine formale Organisation unterscheidet (S. 315). Jeder erwartet von Kollegen, dass sie die formalen Erwartungen beachten.",chk:["Was unterscheidet Kollegialität von Freundschaft?"],q:"Wer ist in deinem Umfeld Kollege, wer Freund, wer beides? Woran merkst du den Unterschied?"},
+{id:"7f",t:"Elementare Verhaltensweisen",tier:4,p:"Kap. 24, S. 331–371",req:["7e"],idea:"Was geschieht mit Hilfe und Dankbarkeit, Tausch, Scherz, persönlicher Achtung, Formen des Bekanntwerdens, Takt und Höflichkeit und indirekter Kommunikation in formalen Organisationen? Leitfrage: Was verfällt, was überlebt, und warum?",chk:["Wähle zwei der sieben Verhaltensweisen und erkläre ihre Funktion in Organisationen."],q:"Beobachte den Humor in einer Probe: Was leistet ein Scherz, was eine formale Ansage nicht kann?"},
+{id:"7g",t:"Emotionale & funktionale Stabilisierung",tier:4,p:"Kap. 25, S. 372–381",req:["7f","7d"],idea:"Leitfrage: Wie verhalten sich emotionale und funktionale Stabilisierung eines Systems zueinander?",chk:["Was ersetzt in formalen Organisationen die emotionale Bindung?"],q:"Vergleiche die Stabilität einer Freundesband mit der eines Profi-Ensembles."},
+{id:"8",t:"Menschen und Maßstäbe",tier:5,p:"Schluss, S. 382–397",req:["7g","2a"],idea:"Hier kommt Luhmann auf die Ausblicke von S. 26 zurück: auf das Verhältnis von Mensch und Organisation, auf Selbstrationalisierung und auf eine Ethik, die mit mehrfachen Systemreferenzen rechnet.",chk:["Was folgt aus der funktionalen Analyse für die Frage nach dem Menschlich-Richtigen, und was nicht?","Formuliere deine eigene Kritik an Luhmanns Ansatz."],q:"Boss-Quest: Erkläre einer Person ohne Soziologie-Hintergrund in 5 Minuten, was formale Organisation ist und warum sie ohne Informalität nicht funktioniert."}
+];
+const TIERS=["Einleitung · Werkzeuge","Teil I · Grundbegriffe","Teil II · Systemfunktionen der Formalisierung","Teil III · Sekundäre Funktionen","Teil IV · Zusammenarbeit in formalen Organisationen","Schluss"];
+const LV=["gelesen","erklärt","angewendet"];
+const RANKS=["Erstsemester","Beobachter","Funktionalist","Formalisierer","Systemtheoretiker","Zettelkasten-Meister"];
+const KEY="luhmann-skilltree-v1";
+const byId=Object.fromEntries(N.map(n=>[n.id,n]));
+let S={lv:{},notes:{},sel:"1",page:19};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s)S={...S,...s}}catch(e){}
+const h=window.claude?.hot;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const lvl=id=>S.lv[id]|0;
+const open=n=>n.req.every(r=>lvl(r)>=2);
+const first=p=>{const m=n=>{const a=n.p.match(/S\. (\d+)(?:–(\d+))?/);return a?[+a[1],+(a[2]||a[1])]:null};let best=null;for(const n of N){const r=m(n);if(r&&p>=r[0]&&p<=r[1]){if(!best||r[1]-r[0]<m(best)[1]-m(best)[0])best=n}}return best};
+const $=i=>document.getElementById(i);
+
+function render(){
+  const cur=first(+S.page||0);
+  $("tiers").innerHTML=TIERS.map((T,i)=>`<div class="tier"><h2><b>${T.split(" · ")[0]}</b>${T.includes(" · ")?" · "+T.split(" · ")[1]:""}</h2><div class="row">${N.filter(n=>n.tier===i).map(n=>{const l=lvl(n.id);return`<button class="card${open(n)?"":" lock"}${l===3?" m":""}${S.sel===n.id?" sel":""}${cur&&cur.id===n.id?" cur":""}" data-id="${n.id}"><span class="no">${n.id}</span><span class="pg">${n.p.replace(/Kap\. \d+, /,"")}</span><span class="t">${n.t}</span><span class="pips">${[1,2,3].map(k=>`<i class="${l>=k?"on":""}"></i>`).join("")}</span></button>`}).join("")}</div></div>`).join("");
+  const xp=N.reduce((a,n)=>a+[0,10,30,60][lvl(n.id)],0);
+  const L=1+Math.floor(xp/120);
+  $("lvl").textContent="Level "+L;
+  $("rank").textContent=RANKS[Math.min(RANKS.length-1,Math.floor((L-1)/3))];
+  $("xpfill").style.width=(xp%120)/1.2+"%";
+  $("xptxt").textContent=xp+" XP · noch "+(120-xp%120)+" bis Level "+(L+1);
+  $("done").textContent=N.filter(n=>lvl(n.id)===3).length+"/"+N.length;
+  detail();wires();
+}
+function detail(){
+  const n=byId[S.sel]||N[0],l=lvl(n.id),o=open(n);
+  $("detail").innerHTML=`<div class="no">Zettel ${n.id}</div><h3>${n.t}</h3><div class="pg">${n.p}</div>
+  ${n.req.length?`<div class="req">Voraussetzungen: ${n.req.map(r=>`<button data-go="${r}" class="${lvl(r)>=2?"ok":""}">${r} ${byId[r].t}</button>`).join("")}</div>`:""}
+  <h4>Kernidee</h4><p>${n.idea}</p>
+  <h4>Prüfsteine: das kannst du erklären</h4><ul>${n.chk.map(c=>`<li>${c}</li>`).join("")}</ul>
+  <h4>Quest</h4><p>${n.q}</p>
+  <h4>Fortschritt</h4>
+  <div class="lv">${LV.map((x,k)=>`<button data-lv="${k+1}" class="${l>=k+1?"on":""}" ${o?"":"disabled"}>${x}</button>`).join("")}</div>
+  ${o?"":`<div class="lockmsg">Erst die Voraussetzungen bis „erklärt“ bringen.</div>`}`;
+  $("notes").value=S.notes[n.id]||"";
+}
+function wires(){
+  const svg=$("wires"),box=$("tree").getBoundingClientRect();
+  const pt=(id,top)=>{const e=document.querySelector(`.card[data-id="${id}"]`);if(!e)return null;const r=e.getBoundingClientRect();return[r.left-box.left+r.width/2,top?r.top-box.top:r.bottom-box.top]};
+  let d="",dOk="";
+  for(const n of N)for(const r of n.req){const a=pt(r,false),b=pt(n.id,true);if(!a||!b)continue;const m=(a[1]+b[1])/2;const p=`M${a[0]},${a[1]} C${a[0]},${m} ${b[0]},${m} ${b[0]},${b[1]} `;if(lvl(r)>=2)dOk+=p;else d+=p}
+  svg.innerHTML=`<path d="${d}" fill="none" stroke="rgba(244,234,217,.22)" stroke-width="2" stroke-dasharray="4 5"/><path d="${dOk}" fill="none" stroke="#d0342c" stroke-width="2.5" opacity=".85"/>`;
+}
+const pick=id=>{S.sel=id;save();render();$("panel").classList.add("open");if(innerWidth>900)$("panel").scrollTop=0};
+document.addEventListener("click",e=>{
+  const c=e.target.closest(".card");if(c)return pick(c.dataset.id);
+  const g=e.target.closest("[data-go]");if(g)return pick(g.dataset.go);
+  const v=e.target.closest("[data-lv]");if(v){const k=+v.dataset.lv;S.lv[S.sel]=lvl(S.sel)===k?k-1:k;save();render()}
+});
+$("close").addEventListener("click",()=>$("panel").classList.remove("open"));
+$("notes").addEventListener("input",e=>{S.notes[S.sel]=e.target.value;save()});
+$("page").value=S.page;
+$("page").addEventListener("input",e=>{S.page=+e.target.value||0;save();render()});
+const ro=new ResizeObserver(()=>wires());ro.observe($("tree"));
+addEventListener("claude:export",e=>e.detail.setRows("#tiers",N.map(n=>({"Zettel":n.id,"Skill":n.t,"Seiten":n.p,"Stand":LV[lvl(n.id)-1]||"offen","Kernidee":n.idea,"Prüfsteine":n.chk.join(" / "),"Quest":n.q,"Mein Zettel":S.notes[n.id]||""}))));
+const start=d=>{if(d&&d.lv)S={...S,...d};render();h?.snapshot?.(()=>S)};
+h?.ready?h.ready(start):start(h?.data);
+}
+</script>
+</body>
+</html>
